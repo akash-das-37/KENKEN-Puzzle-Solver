@@ -72,22 +72,27 @@ export function detectGridGeometry(grayMat: any, threshMat: any): GridGeometry {
   let size = 4;
   let confidence = 50;
 
-  // Verification 1: Aspect ratio of cells
-  // Verification 2: Number of rows === Number of columns
-  if (numCols === numRows && numCols >= 4 && numCols <= 6) {
+  // Support grid sizes 3x3 up to 9x9
+  if (numCols === numRows && numCols >= 3 && numCols <= 9) {
     size = numCols;
     confidence = 95;
+  } else if (numCols >= 3 && numCols <= 9 && (numRows < 3 || numRows > 9)) {
+    size = numCols;
+    confidence = 80;
+  } else if (numRows >= 3 && numRows <= 9 && (numCols < 3 || numCols > 9)) {
+    size = numRows;
+    confidence = 80;
   } else {
     // Fallback heuristic: Try to find common spacing
-    const spacing = vClusters.length >= 2 ? vClusters[1] - vClusters[0] : width / 4;
+    const spacing = vClusters.length >= 2 ? (vClusters[vClusters.length - 1] - vClusters[0]) / (vClusters.length - 1) : width / 4;
     const estCols = Math.round(width / spacing);
-    if (estCols >= 4 && estCols <= 6) {
+    if (estCols >= 3 && estCols <= 9) {
        size = estCols;
-       confidence = 70;
+       confidence = 75;
     } else {
        // Deep fallback
-       size = 4;
-       confidence = 40;
+       size = (numCols === 3 || numRows === 3) ? 3 : 4;
+       confidence = 45;
     }
   }
 

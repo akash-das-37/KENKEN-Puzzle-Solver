@@ -80,12 +80,12 @@ export function validatePuzzleForSolving(puzzle: Puzzle): ValidationResult {
   const errors: ValidationError[] = [];
   const size = puzzle.size;
 
-  // 1. Grid Size Check
-  const isSizeValid = size === 4 || size === 5 || size === 6;
+  // 1. Grid Size Check (supports 3x3 up to 9x9)
+  const isSizeValid = size >= 3 && size <= 9;
   if (!isSizeValid) {
     errors.push({
       type: 'INVALID_SIZE',
-      message: `Invalid puzzle size: ${size}×${size}. Must be 4×4, 5×5, or 6×6.`
+      message: `Invalid puzzle size: ${size}×${size}. Must be between 3×3 and 9×9.`
     });
   }
 
@@ -260,7 +260,7 @@ export function validatePuzzleForSolving(puzzle: Puzzle): ValidationResult {
     {
       label: `Grid Size: ${size}×${size}`,
       passed: isSizeValid,
-      details: isSizeValid ? 'Valid dimensions' : 'Size must be 4×4, 5×5, or 6×6'
+      details: isSizeValid ? 'Valid dimensions' : 'Size must be between 3×3 and 9×9'
     },
     {
       label: `Cells Coverage: ${cellTracker.size} / ${expectedTotalCells}`,

@@ -16,6 +16,7 @@ export interface OperatorDetectionResult {
   bbox?: { x: number; y: number; width: number; height: number };
   symbolType?: string;
   operatorRoiDataUrl?: string;
+  isPostfix?: boolean;
 }
 
 /**
@@ -104,24 +105,56 @@ export function detectOperatorShape(
   // Sort glyphs left-to-right
   glyphs.sort((a, b) => a.x - b.x);
 
-  // The leftmost glyph is candidate operator
-  const opBlob = glyphs[0];
-  const opRoiRect = new cv.Rect(opBlob.x, opBlob.y, opBlob.w, opBlob.h);
-  const opRoi = fgMat.roi(opRoiRect);
+  let opBlob = glyphs[0];
+  let isPostfix = false;
+  let bestAnalysis: OperatorDetectionResult;
 
-  // Generate preview dataUrl
+  if (glyphs.length >= 2) {
+    const leftBlob = glyphs[0];
+    const rightBlob = glyphs[glyphs.length - 1];
+
+    const leftRoiRect = new cv.Rect(leftBlob.x, leftBlob.y, leftBlob.w, leftBlob.h);
+    const leftRoi = fgMat.roi(leftRoiRect);
+    const leftAnalysis = analyzeOperatorGlyph(leftRoi, leftBlob.w, leftBlob.h, leftBlob.area, numCells);
+    leftRoi.delete();
+
+    const rightRoiRect = new cv.Rect(rightBlob.x, rightBlob.y, rightBlob.w, rightBlob.h);
+    const rightRoi = fgMat.roi(rightRoiRect);
+    const rightAnalysis = analyzeOperatorGlyph(rightRoi, rightBlob.w, rightBlob.h, rightBlob.area, numCells);
+    rightRoi.delete();
+
+    // Postfix check: If right glyph has higher operator confidence (and >= 40), it's a postfix operator
+    if (rightAnalysis.confidence > leftAnalysis.confidence && rightAnalysis.confidence >= 40) {
+      opBlob = rightBlob;
+      isPostfix = true;
+      bestAnalysis = rightAnalysis;
+    } else {
+      opBlob = leftBlob;
+      isPostfix = false;
+      bestAnalysis = leftAnalysis;
+    }
+  } else {
+    const opRoiRect = new cv.Rect(opBlob.x, opBlob.y, opBlob.w, opBlob.h);
+    const opRoi = fgMat.roi(opRoiRect);
+    bestAnalysis = analyzeOperatorGlyph(opRoi, opBlob.w, opBlob.h, opBlob.area, numCells);
+    opRoi.delete();
+  }
+
+  // Generate preview dataUrl of chosen operator
+  const finalOpRect = new cv.Rect(opBlob.x, opBlob.y, opBlob.w, opBlob.h);
+  const finalOpRoi = fgMat.roi(finalOpRect);
   const opCanvas = document.createElement('canvas');
-  cv.imshow(opCanvas, opRoi);
+  cv.imshow(opCanvas, finalOpRoi);
   const operatorRoiDataUrl = opCanvas.toDataURL('image/png');
+  finalOpRoi.delete();
 
-  const analysis = analyzeOperatorGlyph(opRoi, opBlob.w, opBlob.h, opBlob.area, numCells);
-  analysis.bbox = { x: opBlob.x, y: opBlob.y, width: opBlob.w, height: opBlob.h };
-  analysis.operatorRoiDataUrl = operatorRoiDataUrl;
+  bestAnalysis.bbox = { x: opBlob.x, y: opBlob.y, width: opBlob.w, height: opBlob.h };
+  bestAnalysis.operatorRoiDataUrl = operatorRoiDataUrl;
+  bestAnalysis.isPostfix = isPostfix;
 
-  opRoi.delete();
   fgMat.delete();
 
-  return analysis;
+  return bestAnalysis;
 }
 
 /**

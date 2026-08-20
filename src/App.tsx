@@ -182,7 +182,7 @@ function App() {
             </div>
             
             <div style={{ marginTop: '3rem', color: 'var(--color-muted)', fontSize: '0.95rem' }}>
-              Supported puzzle sizes: <strong>4×4</strong>, <strong>5×5</strong>, <strong>6×6</strong> (100% Local In-Browser Recognition)
+              Supported puzzle sizes: <strong>3×3</strong>, <strong>4×4</strong>, <strong>5×5</strong>, <strong>6×6</strong>, <strong>7×7</strong>, <strong>8×8</strong>, <strong>9×9</strong> (100% Local In-Browser Recognition)
             </div>
           </div>
         )}
@@ -221,9 +221,13 @@ function App() {
                        onChange={(e) => startProcessing(imageSrc!, parseInt(e.target.value))}
                        style={{ background: '#181b26', color: 'white', border: '1px solid rgba(255,255,255,0.2)', padding: '0.35rem 0.6rem', borderRadius: '8px', fontWeight: 600, fontSize: '0.85rem' }}
                      >
+                       <option value={3}>3×3</option>
                        <option value={4}>4×4</option>
                        <option value={5}>5×5</option>
                        <option value={6}>6×6</option>
+                       <option value={7}>7×7</option>
+                       <option value={8}>8×8</option>
+                       <option value={9}>9×9</option>
                      </select>
                    </div>
 

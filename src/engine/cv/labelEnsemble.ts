@@ -50,7 +50,13 @@ export async function recognizeCageLabelEnsemble(
 
   // 4. Digit Recognition Ensemble on Number ROI
   const isSingle = numCells === 1;
-  const digitResult = await recognizeDigitsEnsemble(worker, cropPrimary.variants, opResult.bbox, isSingle);
+  const digitResult = await recognizeDigitsEnsemble(
+    worker, 
+    cropPrimary.variants, 
+    opResult.bbox, 
+    isSingle, 
+    opResult.isPostfix
+  );
 
   // 5. Candidate Generation & Mathematical Filtering
   const rawDigitsList = digitResult.candidates.map(c => c.digits);

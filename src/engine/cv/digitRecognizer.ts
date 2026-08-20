@@ -25,7 +25,8 @@ export async function recognizeDigitsEnsemble(
   worker: Worker,
   variants: PreprocessingVariant[],
   operatorBbox?: { x: number; y: number; width: number; height: number },
-  isSingleCell: boolean = false
+  isSingleCell: boolean = false,
+  isPostfix: boolean = false
 ): Promise<DigitRecognitionResult> {
   const candidateMap = new Map<string, { totalConf: number; count: number; maxConf: number; variant: string; psm: string }>();
 
@@ -35,12 +36,23 @@ export async function recognizeDigitsEnsemble(
     const variant = variants[vIdx];
     let numMat = variant.binaryMat.clone();
 
-    // Blank out operator glyph area on the left if multi-cell
+    // Blank out operator glyph area
     if (!isSingleCell && operatorBbox && operatorBbox.width > 0) {
-      const blankW = Math.min(numMat.cols, operatorBbox.x + operatorBbox.width + 4);
-      for (let r = 0; r < numMat.rows; r++) {
-        for (let c = 0; c < blankW; c++) {
-          numMat.ucharPtr(r, c)[0] = 255;
+      if (isPostfix) {
+        // Operator is on the right: blank right side
+        const blankStartX = Math.max(0, operatorBbox.x - 3);
+        for (let r = 0; r < numMat.rows; r++) {
+          for (let c = blankStartX; c < numMat.cols; c++) {
+            numMat.ucharPtr(r, c)[0] = 255;
+          }
+        }
+      } else {
+        // Operator is on the left: blank left side
+        const blankEndX = Math.min(numMat.cols, operatorBbox.x + operatorBbox.width + 3);
+        for (let r = 0; r < numMat.rows; r++) {
+          for (let c = 0; c < blankEndX; c++) {
+            numMat.ucharPtr(r, c)[0] = 255;
+          }
         }
       }
     }
@@ -50,27 +62,34 @@ export async function recognizeDigitsEnsemble(
     const numDataUrl = canvas.toDataURL('image/png');
     if (vIdx === 0) primaryNumberDataUrl = numDataUrl;
 
-    // Test PSM 7 (single line) and PSM 8 (single word)
-    for (const psm of ['7', '8']) {
-      try {
-        await worker.setParameters({
-          tessedit_char_whitelist: '0123456789',
-          tessedit_pageseg_mode: psm as any
-        });
+    // Test both masked ROI and unmasked original variant for maximum resilience
+    const imagesToTest = [numDataUrl];
+    if (variant.dataUrl && variant.dataUrl !== numDataUrl) {
+      imagesToTest.push(variant.dataUrl);
+    }
 
-        const res = await worker.recognize(numDataUrl);
-        const digits = res.data.text.replace(/[^\d]/g, '').trim();
-        const conf = Math.max(10, Math.round(res.data.confidence || 50));
+    for (const testUrl of imagesToTest) {
+      for (const psm of ['7', '8']) {
+        try {
+          await worker.setParameters({
+            tessedit_char_whitelist: '0123456789',
+            tessedit_pageseg_mode: psm as any
+          });
 
-        if (digits.length > 0) {
-          const entry = candidateMap.get(digits) || { totalConf: 0, count: 0, maxConf: 0, variant: variant.name, psm };
-          entry.totalConf += conf;
-          entry.count += 1;
-          entry.maxConf = Math.max(entry.maxConf, conf);
-          candidateMap.set(digits, entry);
+          const res = await worker.recognize(testUrl);
+          const digits = res.data.text.replace(/[^\d]/g, '').trim();
+          const conf = Math.max(10, Math.round(res.data.confidence || 50));
+
+          if (digits.length > 0) {
+            const entry = candidateMap.get(digits) || { totalConf: 0, count: 0, maxConf: 0, variant: variant.name, psm };
+            entry.totalConf += conf;
+            entry.count += 1;
+            entry.maxConf = Math.max(entry.maxConf, conf);
+            candidateMap.set(digits, entry);
+          }
+        } catch (err) {
+          console.warn(`[Tesseract Error] Variant ${variant.name}, PSM ${psm}:`, err);
         }
-      } catch (err) {
-        console.warn(`[Tesseract Error] Variant ${variant.name}, PSM ${psm}:`, err);
       }
     }
 
