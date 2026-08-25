@@ -197,4 +197,4 @@ kenken-solver/
 
 ## 📄 License
 
-MIT License — open for educational and personal use.
+MIT License — open for educational and personal use
