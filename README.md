@@ -17,6 +17,7 @@ An intelligent, 100% local, in-browser **KenKen Puzzle Recognition & Mathematica
 
 ---
 
+
 ## 🏗️ Architecture & Workflow
 
 ```
